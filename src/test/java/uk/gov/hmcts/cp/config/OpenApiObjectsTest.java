@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OpenApiObjectsTest {
 
     private static final String PUBLISH_POST = "application/vnd.courtlistpublishing-service.publish.post+json";
-    private static final String CROWN_PUBLISH_POST = "application/vnd.courtlistpublishing-service.crown.publish.post+json";
+    private static final String OLD_CROWN_PUBLISH_POST = "application/vnd.courtlistpublishing-service.crown.publish.post+json";
 
     @Test
     void generated_error_response_should_have_expected_fields() {
@@ -24,14 +24,14 @@ class OpenApiObjectsTest {
     }
 
     @Test
-    void publish_operation_should_accept_and_return_the_magistrates_and_crown_media_types() throws Exception {
+    void publish_operation_should_take_one_media_type_for_magistrates_and_crown_lists() throws Exception {
         RequestMapping mapping = CourtListPublishApi.class
                 .getMethod("publishCourtList", CourtListPublishRequest.class)
                 .getAnnotation(RequestMapping.class);
 
         assertThat(mapping.value()).containsExactly(CourtListPublishApi.PATH_PUBLISH_COURT_LIST);
-        assertThat(mapping.consumes()).containsExactlyInAnyOrder(PUBLISH_POST, CROWN_PUBLISH_POST);
-        assertThat(mapping.produces()).contains(PUBLISH_POST, CROWN_PUBLISH_POST);
+        assertThat(mapping.consumes()).containsExactly(PUBLISH_POST);
+        assertThat(mapping.produces()).contains(PUBLISH_POST).doesNotContain(OLD_CROWN_PUBLISH_POST);
     }
 
     @Test
