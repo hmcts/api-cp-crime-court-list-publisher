@@ -23,21 +23,32 @@ paths:
     post:
       summary: Publish court list
       description: |
-        Creates or updates a court list publish status and queues the publish. The request Content-Type selects the flow:
+        Creates or updates a court list publish status and queues the publish. Pick the Content-Type and the
+        courtListType value from this table; the request body has the same shape for both.
 
-        - application/vnd.courtlistpublishing-service.publish.post+json (magistrates' and other lists): publishes the list
-          to Courts and Tribunals Hearings (CaTH) and generates the PDF. courtListType FINAL, FIRM and WARN are rejected
-          with 400; they are published with the Crown media type.
-        - application/vnd.courtlistpublishing-service.crown.publish.post+json (Crown court lists): publishes the court
-          list of a Crown court centre to CaTH in one of the three Crown formats. courtListType selects the format:
-          FINAL publishes the daily list (CROWN_DAILY_LIST), WARN the advance list (CROWN_ADVANCE_LIST) and FIRM the firm
-          list (CROWN_FIRM_LIST); any other courtListType is rejected with 400. DRAFT lists are not published to CaTH.
-          startDate and endDate must be equal for FINAL; WARN and FIRM start on a Monday and cover at most a week. The
-          court centre must be a Crown court. A publish of the same list that is still in progress is rejected with 400.
-          No PDF is generated.
+        | Court | Content-Type | courtListType to send | Dates |
+        |---|---|---|---|
+        | Magistrates' | `application/vnd.courtlistpublishing-service.publish.post+json` | `STANDARD` or `ONLINE_PUBLIC` | startDate = endDate |
+        | Crown | `application/vnd.courtlistpublishing-service.crown.publish.post+json` | `FINAL` (daily list) | startDate = endDate |
+        | Crown | `application/vnd.courtlistpublishing-service.crown.publish.post+json` | `FIRM` (firm list) | startDate is a Monday; at most 7 days |
+        | Crown | `application/vnd.courtlistpublishing-service.crown.publish.post+json` | `WARN` (warned list) | startDate is a Monday; at most 7 days |
 
-        Both flows run asynchronously; the outcome is recorded on the court list publish status. The response uses the
-        request's media type. Caller must send the CJSCPPUID header.
+        Magistrates' content type:
+        - Publishes the list to Courts and Tribunals Hearings (CaTH) and generates the PDF.
+        - Only STANDARD and ONLINE_PUBLIC are published to CaTH. Any other value is accepted, but its CaTH
+          publish is recorded as FAILED on the publish status.
+        - FINAL, FIRM and WARN are rejected with 400 naming the Crown content type.
+
+        Crown content type:
+        - The court centre must be a Crown court; any courtListType other than FINAL, FIRM or WARN is rejected
+          with 400.
+        - FINAL and FIRM also generate a PDF; WARN does not.
+        - A publish of the same list that is still in progress is rejected with 400.
+
+        SJP lists are not published here; use POST /api/court-list-publish/sjp/publishCourtList.
+
+        Both flows run asynchronously; the outcome is recorded on the court list publish status. The response uses
+        the request's media type. Caller must send the CJSCPPUID header.
       operationId: publishCourtList
       tags:
         - court-list-publish
@@ -47,9 +58,46 @@ paths:
           application/vnd.courtlistpublishing-service.publish.post+json:
             schema:
               $ref: "#/components/schemas/CourtListPublishRequest"
+            examples:
+              standard:
+                summary: Magistrates' standard list
+                value:
+                  courtCentreId: "123e4567-e89b-12d3-a456-426614174001"
+                  courtListType: "STANDARD"
+                  startDate: "2026-06-08"
+                  endDate: "2026-06-08"
+              onlinePublic:
+                summary: Magistrates' online public list
+                value:
+                  courtCentreId: "123e4567-e89b-12d3-a456-426614174001"
+                  courtListType: "ONLINE_PUBLIC"
+                  startDate: "2026-06-08"
+                  endDate: "2026-06-08"
           application/vnd.courtlistpublishing-service.crown.publish.post+json:
             schema:
               $ref: "#/components/schemas/CourtListPublishRequest"
+            examples:
+              final:
+                summary: Crown daily list (FINAL) - one day
+                value:
+                  courtCentreId: "123e4567-e89b-12d3-a456-426614174001"
+                  courtListType: "FINAL"
+                  startDate: "2026-06-08"
+                  endDate: "2026-06-08"
+              firm:
+                summary: Crown firm list (FIRM) - week commencing Monday
+                value:
+                  courtCentreId: "123e4567-e89b-12d3-a456-426614174001"
+                  courtListType: "FIRM"
+                  startDate: "2026-06-08"
+                  endDate: "2026-06-14"
+              warn:
+                summary: Crown warned list (WARN) - week commencing Monday
+                value:
+                  courtCentreId: "123e4567-e89b-12d3-a456-426614174001"
+                  courtListType: "WARN"
+                  startDate: "2026-06-08"
+                  endDate: "2026-06-14"
       responses:
         '200':
           description: Successfully created or updated court list publish status
@@ -581,6 +629,10 @@ components:
         discriminator and as part of the natural key of a publish-status row
         (court_centre_id, publish_date, court_list_type).
 
+        FINAL, FIRM and WARN are the Crown court lists (daily, firm and warned).
+        Send them with the Crown publish content type; see the publish
+        operation for which value to send with which content type.
+
         The SJP_* values fuse audience (PUBLIC/PRESS), request type
         (FULL/DELTA) and language (ENGLISH/WELSH) because SJP is national -
         it has no court centre, and all SJP publishes for a day share the same
@@ -744,14 +796,32 @@ components:
           format: date-time
           example: "2024-01-15T10:30:00Z"
         fileUrl:
-          description: The name of the court list file or its URL
           type: string
-          example: "https://sastecourtlistpublisher.blob.core.windows.net/courtpublisher-blob-container/Online%20Public%20court%20list%20-%20Lavender%20Hill%20Magistrates'%20Court%2C%20All%20courtrooms%20-%2026-01-2026.pdf?st=2026-01-26T13:22:49Z&se=2026-12-31T21:37:49Z&moreParam=111"
+          deprecated: true
+          description: >
+            Deprecated - never populated. The service does not issue direct
+            (e.g. SAS) links to the stored file. Use fileId with
+            GET /api/files/download/{fileId} instead. Retained for backwards
+            compatibility.
         fileId:
-          description: The UUID of the court list file in blob storage or document store
+          description: >
+            The UUID of the generated court list file. Download it with
+            GET /api/files/download/{fileId}. Absent until the file has been
+            generated successfully.
           type: string
           format: uuid
           example: "123e4567-e89b-12d3-a456-426614174002"
+        publishCount:
+          description: >
+            Number of times a file for this court list has been generated and
+            stored successfully. Starts at 0 and increases by one on each
+            successful generation, including republishes. It does not reflect
+            the outcome of the CaTH publish; see publishStatus for that. Stays 0
+            for lists that produce no file (SJP lists and Crown WARN lists).
+          type: integer
+          format: int32
+          minimum: 0
+          example: 2
         fileErrorMessage:
           description: Error message if file upload failed
           type: string
