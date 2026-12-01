@@ -16,7 +16,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OpenApiObjectsTest {
 
     private static final String PUBLISH_POST = "application/vnd.courtlistpublishing-service.publish.post+json";
-    private static final String OLD_CROWN_PUBLISH_POST = "application/vnd.courtlistpublishing-service.crown.publish.post+json";
 
     @Test
     void generated_error_response_should_have_expected_fields() {
@@ -31,7 +30,7 @@ class OpenApiObjectsTest {
 
         assertThat(mapping.value()).containsExactly(CourtListPublishApi.PATH_PUBLISH_COURT_LIST);
         assertThat(mapping.consumes()).containsExactly(PUBLISH_POST);
-        assertThat(mapping.produces()).contains(PUBLISH_POST).doesNotContain(OLD_CROWN_PUBLISH_POST);
+        assertThat(mapping.produces()).containsExactlyInAnyOrder(PUBLISH_POST, "application/json");
     }
 
     @Test
