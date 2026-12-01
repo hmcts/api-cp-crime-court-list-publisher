@@ -23,32 +23,36 @@ paths:
     post:
       summary: Publish court list
       description: |
-        Creates or updates a court list publish status and queues the publish. Pick the Content-Type and the
-        courtListType value from this table; the request body has the same shape for both.
+        Creates or updates a court list publish status and queues the publish. Every list uses the same
+        Content-Type, `application/vnd.courtlistpublishing-service.publish.post+json`; the courtListType selects the
+        flow. Send one of these values:
 
-        | Court | Content-Type | courtListType to send | Dates |
+        | Court | courtListType to send | List | Dates |
         |---|---|---|---|
-        | Magistrates' | `application/vnd.courtlistpublishing-service.publish.post+json` | `STANDARD` or `ONLINE_PUBLIC` | startDate = endDate |
-        | Crown | `application/vnd.courtlistpublishing-service.crown.publish.post+json` | `FINAL` (daily list) | startDate = endDate |
-        | Crown | `application/vnd.courtlistpublishing-service.crown.publish.post+json` | `FIRM` (firm list) | startDate is a Monday; at most 7 days |
-        | Crown | `application/vnd.courtlistpublishing-service.crown.publish.post+json` | `WARN` (warned list) | startDate is a Monday; at most 7 days |
+        | Magistrates' | `STANDARD` | Standard list | startDate = endDate |
+        | Magistrates' | `ONLINE_PUBLIC` | Online public list | startDate = endDate |
+        | Crown | `FINAL` | Daily list | startDate = endDate |
+        | Crown | `DRAFT` | Daily list (draft) | startDate = endDate |
+        | Crown | `FIRM` | Firm list | startDate is a Monday; at most 7 days |
+        | Crown | `WARN` | Warned list | startDate is a Monday; at most 7 days |
 
-        Magistrates' content type:
+        Magistrates' lists (any courtListType other than FINAL, DRAFT, FIRM and WARN):
         - Publishes the list to Courts and Tribunals Hearings (CaTH) and generates the PDF.
         - Only STANDARD and ONLINE_PUBLIC are published to CaTH. Any other value is accepted, but its CaTH
           publish is recorded as FAILED on the publish status.
-        - FINAL, FIRM and WARN are rejected with 400 naming the Crown content type.
 
-        Crown content type:
-        - The court centre must be a Crown court; any courtListType other than FINAL, FIRM or WARN is rejected
-          with 400.
-        - FINAL and FIRM also generate a PDF; WARN does not.
+        Crown lists (FINAL, DRAFT, FIRM and WARN):
+        - The court centre must be a Crown court, otherwise the request is rejected with 400.
+        - DRAFT is published exactly as FINAL is, from the same data, as CaTH's daily list. CaTH has no separate
+          draft list, so a DRAFT and a FINAL list for the same court and day replace each other on CaTH; the
+          later publish is the one shown.
+        - FINAL, DRAFT and FIRM also generate a PDF; WARN does not.
         - A publish of the same list that is still in progress is rejected with 400.
 
         SJP lists are not published here; use POST /api/court-list-publish/sjp/publishCourtList.
 
-        Both flows run asynchronously; the outcome is recorded on the court list publish status. The response uses
-        the request's media type. Caller must send the CJSCPPUID header.
+        The publish runs asynchronously; the outcome is recorded on the court list publish status. Caller must send
+        the CJSCPPUID header.
       operationId: publishCourtList
       tags:
         - court-list-publish
@@ -73,15 +77,18 @@ paths:
                   courtListType: "ONLINE_PUBLIC"
                   startDate: "2026-06-08"
                   endDate: "2026-06-08"
-          application/vnd.courtlistpublishing-service.crown.publish.post+json:
-            schema:
-              $ref: "#/components/schemas/CourtListPublishRequest"
-            examples:
               final:
                 summary: Crown daily list (FINAL) - one day
                 value:
                   courtCentreId: "123e4567-e89b-12d3-a456-426614174001"
                   courtListType: "FINAL"
+                  startDate: "2026-06-08"
+                  endDate: "2026-06-08"
+              draft:
+                summary: Crown daily list (DRAFT) - one day
+                value:
+                  courtCentreId: "123e4567-e89b-12d3-a456-426614174001"
+                  courtListType: "DRAFT"
                   startDate: "2026-06-08"
                   endDate: "2026-06-08"
               firm:
@@ -105,17 +112,13 @@ paths:
             application/vnd.courtlistpublishing-service.publish.post+json:
               schema:
                 $ref: "#/components/schemas/CourtListPublishResponse"
-            application/vnd.courtlistpublishing-service.crown.publish.post+json:
-              schema:
-                $ref: "#/components/schemas/CourtListPublishResponse"
             application/json:
               schema:
                 $ref: "#/components/schemas/CourtListPublishResponse"
         '400':
           description: |
-            Bad request - invalid request body or missing required fields, a courtListType that the request's media type
-            cannot publish, invalid Crown list dates, a court centre that is not a Crown court, or a Crown list publish
-            that is already in progress
+            Bad request - invalid request body or missing required fields, invalid Crown list dates, a Crown list
+            for a court centre that is not a Crown court, or a Crown list publish that is already in progress
           content:
             application/json:
               schema:
@@ -629,9 +632,9 @@ components:
         discriminator and as part of the natural key of a publish-status row
         (court_centre_id, publish_date, court_list_type).
 
-        FINAL, FIRM and WARN are the Crown court lists (daily, firm and warned).
-        Send them with the Crown publish content type; see the publish
-        operation for which value to send with which content type.
+        FINAL, DRAFT, FIRM and WARN are the Crown court lists (daily, draft
+        daily, firm and warned); see the publish operation for which values
+        can be published.
 
         The SJP_* values fuse audience (PUBLIC/PRESS), request type
         (FULL/DELTA) and language (ENGLISH/WELSH) because SJP is national -
