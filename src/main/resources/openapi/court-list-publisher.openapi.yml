@@ -31,6 +31,7 @@ paths:
         |---|---|---|---|
         | Magistrates' | `STANDARD` | Standard list | startDate = endDate |
         | Magistrates' | `ONLINE_PUBLIC` | Online public list | startDate = endDate |
+        | Crown | `ONLINE_PUBLIC` | Online public list | startDate = endDate |
         | Crown | `FINAL` | Daily list | startDate = endDate |
         | Crown | `DRAFT` | Daily list (draft) | startDate = endDate |
         | Crown | `FIRM` | Firm list | startDate is a Monday; at most 7 days |
@@ -40,6 +41,14 @@ paths:
         - Publishes the list to Courts and Tribunals Hearings (CaTH) and generates the PDF.
         - Only STANDARD and ONLINE_PUBLIC are published to CaTH. Any other value is accepted, but its CaTH
           publish is recorded as FAILED on the publish status.
+
+        Crown online public list (ONLINE_PUBLIC for a Crown court centre):
+        - Takes the same asynchronous flow as the magistrates' lists: the list is published to CaTH, then its PDF
+          is generated and stored. The PDF uses the Crown online public list template, in Welsh for a Welsh court
+          centre.
+        - Poll GET /api/court-list-publish/publish-status for the outcome: publishStatus is the CaTH publish and
+          fileStatus the PDF. Once fileStatus is SUCCESSFUL, download the PDF with
+          GET /api/files/download/{fileId}, using the status's fileId.
 
         Crown lists (FINAL, DRAFT, FIRM and WARN):
         - The court centre must be a Crown court, otherwise the request is rejected with 400.
@@ -72,6 +81,13 @@ paths:
                   endDate: "2026-06-08"
               onlinePublic:
                 summary: Magistrates' online public list
+                value:
+                  courtCentreId: "123e4567-e89b-12d3-a456-426614174001"
+                  courtListType: "ONLINE_PUBLIC"
+                  startDate: "2026-06-08"
+                  endDate: "2026-06-08"
+              crownOnlinePublic:
+                summary: Crown online public list (ONLINE_PUBLIC) - one day, published to CaTH with a PDF
                 value:
                   courtCentreId: "123e4567-e89b-12d3-a456-426614174001"
                   courtListType: "ONLINE_PUBLIC"
@@ -274,6 +290,19 @@ paths:
         USHERS_MAGISTRATE) for the given court centre, court list type, and date range. Data is fetched from the
         court list (listing) API and rendered via the document generator. Shared by multiple consumers; request
         type is distinguished by courtListType. Caller must send the CJSCPPUID header.
+
+        For a Crown court centre, these lists are downloaded synchronously as a PDF (the response body is the
+        file; nothing is published to CaTH or stored):
+
+        | courtListType | List | Dates |
+        |---|---|---|
+        | `FIRM` | Firm list | startDate is a Monday; endDate at most 7 days on |
+        | `WARN` | Warned list | startDate is a Monday; endDate at most 7 days on |
+        | `ALPHABETICAL` | Alphabetical list | startDate to endDate |
+
+        - FIRM and WARN are week commencing lists: startDate and endDate are the week commencing start and end
+          dates.
+        - A Welsh Crown court centre gets the Welsh version of the list.
       operationId: downloadCourtList
       tags:
         - court-list-publish
@@ -313,7 +342,10 @@ paths:
         - in: query
           name: courtListType
           required: true
-          description: The kind of court list to download. PUBLIC, BENCH, ALPHABETICAL, JUDGE produce PDF; USHERS_CROWN, USHERS_MAGISTRATE produce Word.
+          description: >
+            The kind of court list to download. PUBLIC, BENCH, ALPHABETICAL, JUDGE produce PDF; USHERS_CROWN,
+            USHERS_MAGISTRATE produce Word. For a Crown court centre, FIRM, WARN and ALPHABETICAL produce PDF
+            (see the operation description).
           schema:
             $ref: "#/components/schemas/CourtListType"
           example: "PUBLIC"
