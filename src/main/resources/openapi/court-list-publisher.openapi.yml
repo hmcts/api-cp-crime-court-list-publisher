@@ -55,7 +55,7 @@ paths:
         - DRAFT is published exactly as FINAL is, from the same data, as CaTH's daily list. CaTH has no separate
           draft list, so a DRAFT and a FINAL list for the same court and day replace each other on CaTH; the
           later publish is the one shown.
-        - FINAL, DRAFT and FIRM also generate a PDF; WARN does not.
+        - Every Crown list also generates a PDF (WARN uses the advance list template).
         - A publish of the same list that is still in progress is rejected with 400.
 
         SJP lists are not published here; use POST /api/court-list-publish/sjp/publishCourtList.
@@ -799,6 +799,16 @@ components:
           type: boolean
           default: false
           example: false
+        sendNotificationToParties:
+          description: |
+            Crown Court lists (DRAFT, FINAL, FIRM, WARN) only: the user's
+            opt-in to the published list being sent to the prosecution and
+            defence parties on the listed cases. It is recorded on the publish
+            status (each publish of the list replaces it); this service does
+            not yet send the notification. Ignored for other list types.
+          type: boolean
+          default: false
+          example: false
 
     CourtListPublishResponse:
       description: Response containing court list publish status information
@@ -808,6 +818,8 @@ components:
         - courtCentreId
         - publishStatus
         - courtListType
+        - publishCount
+        - sendNotificationToParties
       properties:
         courtListId:
           description: The UUID of the court list
@@ -852,11 +864,19 @@ components:
             stored successfully. Starts at 0 and increases by one on each
             successful generation, including republishes. It does not reflect
             the outcome of the CaTH publish; see publishStatus for that. Stays 0
-            for lists that produce no file (SJP lists and Crown WARN lists).
+            for lists that produce no file (SJP lists).
           type: integer
           format: int32
           minimum: 0
           example: 2
+        sendNotificationToParties:
+          description: >
+            Whether the latest publish of this list opted in to the list being
+            sent to the case parties (sendNotificationToParties on the publish
+            request). Always false for lists other than Crown DRAFT, FINAL,
+            FIRM and WARN.
+          type: boolean
+          example: false
         fileErrorMessage:
           description: Error message if file upload failed
           type: string
