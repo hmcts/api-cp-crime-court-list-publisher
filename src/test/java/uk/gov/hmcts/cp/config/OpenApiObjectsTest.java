@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.bind.annotation.RequestMapping;
 import uk.gov.hmcts.cp.openapi.api.CourtListPublishApi;
 import uk.gov.hmcts.cp.openapi.model.CourtListPublishRequest;
+import uk.gov.hmcts.cp.openapi.model.CourtListPublishResponse;
 import uk.gov.hmcts.cp.openapi.model.ErrorResponse;
 
 import java.lang.reflect.Field;
@@ -31,6 +32,18 @@ class OpenApiObjectsTest {
         assertThat(mapping.value()).containsExactly(CourtListPublishApi.PATH_PUBLISH_COURT_LIST);
         assertThat(mapping.consumes()).containsExactly(PUBLISH_POST);
         assertThat(mapping.produces()).containsExactlyInAnyOrder(PUBLISH_POST, "application/json");
+    }
+
+    @Test
+    void publish_request_should_carry_the_opt_in_to_notifying_the_parties_defaulting_to_false() {
+        assertThat(CourtListPublishRequest.class).hasDeclaredMethods("getSendNotificationToParties", "setSendNotificationToParties");
+        assertThat(new CourtListPublishRequest().getSendNotificationToParties()).isFalse();
+        assertThat(CourtListPublishRequest.builder().build().getSendNotificationToParties()).isFalse();
+    }
+
+    @Test
+    void publish_response_should_have_the_publish_count_and_the_opt_in_to_notifying_the_parties() {
+        assertThat(CourtListPublishResponse.class).hasDeclaredMethods("getPublishCount", "getSendNotificationToParties");
     }
 
     @Test
